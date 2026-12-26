@@ -1,6 +1,5 @@
 using EduHub.Ch02.Domain;
-using EduHub.Ch02.Logging;
-using EduHub.Ch02.Notifications;
+using EduHub.Ch02.Patterns.Observers;
 using EduHub.Ch02.Repositories;
 
 namespace EduHub.Ch02.Services;
@@ -9,24 +8,31 @@ namespace EduHub.Ch02.Services;
 public sealed class EventService
 {
     private readonly IClubRepository _clubRepository;
-    private readonly IMemberRepository _memberRepository;
     private readonly IEventRepository _eventRepository;
-    private readonly IAppLogger _logger;
-    private readonly INotificationService _notifications;
+    private readonly List<IEventObserver> _observers = [];
 
     /// <summary>Creates an event service with its required dependencies.</summary>
     public EventService(
         IClubRepository clubRepository,
-        IMemberRepository memberRepository,
-        IEventRepository eventRepository,
-        IAppLogger logger,
-        INotificationService notifications)
+        IEventRepository eventRepository)
     {
         _clubRepository = clubRepository ?? throw new ArgumentNullException(nameof(clubRepository));
-        _memberRepository = memberRepository ?? throw new ArgumentNullException(nameof(memberRepository));
         _eventRepository = eventRepository ?? throw new ArgumentNullException(nameof(eventRepository));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _notifications = notifications ?? throw new ArgumentNullException(nameof(notifications));
+    }
+
+    /// <summary>Registers an observer to receive event creation notifications.</summary>
+    public void Subscribe(IEventObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        _observers.Add(observer);
+    }
+
+    /// <summary>Unregisters an observer.</summary>
+    /// <returns><see langword="true"/> if the observer was registered.</returns>
+    public bool Unsubscribe(IEventObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        return _observers.Remove(observer);
     }
 
     /// <summary>Creates an event for a club and notifies its members.</summary>
@@ -43,11 +49,10 @@ public sealed class EventService
             Date = date
         };
         _eventRepository.Add(createdEvent);
-        _logger.Info($"Event created: {title}");
 
-        foreach (var member in _memberRepository.GetByClubId(clubId))
+        foreach (var observer in _observers.ToArray())
         {
-            _notifications.Send(member.Email, $"New event '{title}' at {club.Name}");
+            observer.OnEventCreated(createdEvent, club);
         }
 
         return createdEvent;
@@ -70,6 +75,5 @@ public sealed class EventService
             ?? throw new InvalidOperationException("Event not found");
 
         existingEvent.CheckIn(memberId);
-        _logger.Info($"Member {memberId} checked in to event {eventId}");
     }
 }

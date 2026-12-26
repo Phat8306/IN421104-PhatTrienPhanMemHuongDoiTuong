@@ -1,5 +1,6 @@
 using EduHub.Ch02.Logging;
 using EduHub.Ch02.Notifications;
+using EduHub.Ch02.Patterns.Observers;
 using EduHub.Ch02.Repositories;
 using EduHub.Ch02.Services;
 
@@ -9,6 +10,8 @@ var eventRepository = new InMemoryEventRepository();
 var logger = new ConsoleLogger();
 var emailNotifications = new EmailNotificationService();
 var slackNotifications = new SlackNotificationService();
+var logNotifier = new LogNotifier(logger);
+var emailNotifier = new EmailNotifier(memberRepository, emailNotifications);
 
 var clubService = new ClubService(
     clubRepository,
@@ -16,12 +19,9 @@ var clubService = new ClubService(
     logger,
     emailNotifications,
     slackNotifications);
-var eventService = new EventService(
-    clubRepository,
-    memberRepository,
-    eventRepository,
-    logger,
-    emailNotifications);
+var eventService = new EventService(clubRepository, eventRepository);
+eventService.Subscribe(logNotifier);
+eventService.Subscribe(emailNotifier);
 var reportService = new ReportService(clubRepository, memberRepository);
 
 var club = clubService.CreateClub(
