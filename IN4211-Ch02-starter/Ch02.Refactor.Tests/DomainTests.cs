@@ -64,33 +64,66 @@ public class DomainTests
         Assert.Equal(expected, hasRoom);
     }
 
-    [Fact(Skip = "TODO: viết test Event.Register thành viên mới")]
+    [Fact]
     public void Event_Register_NewMember_ReturnsTrue()
     {
         // Arrange
+        var ev = new Event
+        {
+            Id = Guid.NewGuid(),
+            ClubId = Guid.NewGuid(),
+            Title = "Workshop SOLID",
+            Date = new DateTime(2026, 11, 20)
+        };
+        var memberId = Guid.NewGuid();
 
         // Act
+        var registered = ev.Register(memberId);
 
         // Assert
+        Assert.True(registered);
+        Assert.Contains(memberId, ev.RegisteredMemberIds);
     }
 
-    [Fact(Skip = "TODO: viết test Event.Register cùng một thành viên hai lần")]
+    [Fact]
     public void Event_Register_SameMemberTwice_ReturnsFalse()
     {
         // Arrange
+        var ev = new Event
+        {
+            Id = Guid.NewGuid(),
+            ClubId = Guid.NewGuid(),
+            Title = "Workshop SOLID",
+            Date = new DateTime(2026, 11, 20)
+        };
+        var memberId = Guid.NewGuid();
+        ev.Register(memberId);
 
         // Act
+        var registeredAgain = ev.Register(memberId);
 
         // Assert
+        Assert.False(registeredAgain);
+        Assert.Single(ev.RegisteredMemberIds);
     }
 
-    [Fact(Skip = "TODO: viết test Event.CheckIn khi chưa đăng ký")]
+    [Fact]
     public void Event_CheckIn_UnregisteredMember_ThrowsInvalidOperationException()
     {
         // Arrange
+        var ev = new Event
+        {
+            Id = Guid.NewGuid(),
+            ClubId = Guid.NewGuid(),
+            Title = "Workshop SOLID",
+            Date = new DateTime(2026, 11, 20)
+        };
+        var memberId = Guid.NewGuid();
 
         // Act
+        var act = () => ev.CheckIn(memberId);
 
         // Assert
+        Assert.Throws<InvalidOperationException>(act);
     }
 }
