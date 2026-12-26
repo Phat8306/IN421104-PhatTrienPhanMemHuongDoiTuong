@@ -1,6 +1,6 @@
 namespace EduHub.Ch02.Domain;
 
-/// <summary>Câu lạc bộ. Quy tắc nghiệp vụ nên nằm ở đây, không nằm trong ClubManager.</summary>
+/// <summary>Câu lạc bộ với các quy tắc nghiệp vụ của domain.</summary>
 public class Club
 {
     public const int MaxMembers = 50;
@@ -10,16 +10,31 @@ public class Club
     public required string Name { get; set; }
     public required string Description { get; set; }
 
-    // TODO (Nhiệm vụ 4): chuyển luật kiểm tra tên từ ClubManager.CreateClub vào đây.
-    // Tên rỗng/toàn khoảng trắng -> ArgumentException; dài hơn MaxNameLength -> ArgumentException.
+    /// <summary>Creates a club after validating its name.</summary>
+    /// <param name="name">The club name.</param>
+    /// <param name="description">The club description.</param>
+    /// <returns>A new club with a generated identifier.</returns>
+    /// <exception cref="ArgumentException">The name is blank or exceeds <see cref="MaxNameLength"/> characters.</exception>
     public static Club Create(string name, string description)
     {
-        throw new NotImplementedException();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Club name is required");
+        if (name.Length > MaxNameLength)
+            throw new ArgumentException("Club name too long");
+
+        return new Club
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Description = description
+        };
     }
 
-    // TODO (Nhiệm vụ 4): trả về true khi số thành viên hiện tại còn nhỏ hơn MaxMembers.
+    /// <summary>Indicates whether the club can accept another member.</summary>
+    /// <param name="currentMemberCount">The current number of club members.</param>
+    /// <returns><see langword="true"/> when the member count is below <see cref="MaxMembers"/>.</returns>
     public bool HasRoom(int currentMemberCount)
     {
-        throw new NotImplementedException();
+        return currentMemberCount < MaxMembers;
     }
 }

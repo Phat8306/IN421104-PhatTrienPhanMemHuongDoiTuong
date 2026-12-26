@@ -11,16 +11,22 @@ public class Event
     public HashSet<Guid> RegisteredMemberIds { get; } = new();
     public HashSet<Guid> CheckedInMemberIds { get; } = new();
 
-    // TODO (Nhiệm vụ 4): đăng ký tham dự; trả về false nếu thành viên đã đăng ký trước đó.
+    /// <summary>Registers a member for the event.</summary>
+    /// <param name="memberId">The identifier of the member to register.</param>
+    /// <returns><see langword="true"/> if newly registered, or <see langword="false"/> if already registered.</returns>
     public bool Register(Guid memberId)
     {
-        throw new NotImplementedException();
+        return RegisteredMemberIds.Add(memberId);
     }
 
-    // TODO (Nhiệm vụ 4): chỉ thành viên đã đăng ký mới được check-in,
-    // ngược lại ném InvalidOperationException.
+    /// <summary>Checks in a member who has already registered for the event.</summary>
+    /// <param name="memberId">The identifier of the member to check in.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the member has not registered for the event.</exception>
     public void CheckIn(Guid memberId)
     {
-        throw new NotImplementedException();
+        if (!RegisteredMemberIds.Contains(memberId))
+            throw new InvalidOperationException("Member must register before checking in.");
+
+        CheckedInMemberIds.Add(memberId);
     }
 }

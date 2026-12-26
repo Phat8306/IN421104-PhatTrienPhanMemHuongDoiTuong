@@ -1,20 +1,60 @@
-using EduHub.Ch02;
+using EduHub.Ch02.Logging;
+using EduHub.Ch02.Notifications;
+using EduHub.Ch02.Patterns.Observers;
+using EduHub.Ch02.Patterns.Strategies;
+using EduHub.Ch02.Repositories;
+using EduHub.Ch02.Services;
 
-// ═══════════════════════════════════════════════════════════════
-//  EduHub Ch02 — Refactoring với SOLID và Design Patterns
-//  ClubManager.cs chứa code vi phạm SOLID (đọc các TODO ở đầu file đó).
-// ═══════════════════════════════════════════════════════════════
+var logger = new ConsoleLogger();
 
-// Demo code cũ (vi phạm SOLID) — chạy được nhưng thiết kế rất xấu:
-var manager = new ClubManager();
-manager.CreateClub("Tech Club", "Câu lạc bộ công nghệ", "president@gmail.com");
-manager.AddMemberToClub(manager.GetAllClubs()[0].Id, "Nguyễn Văn A", "a@student.dthu.edu.vn");
-manager.CreateEvent(manager.GetAllClubs()[0].Id, "Workshop SOLID", new DateTime(2026, 11, 20));
-manager.PrintClubReport();
+// Decorator pattern: wrap InMemoryClubRepository with LoggingClubRepository
+IClubRepository innerClubRepository = new InMemoryClubRepository();
+IClubRepository clubRepository = new LoggingClubRepository(innerClubRepository, logger);
+var memberRepository = new InMemoryMemberRepository();
+var eventRepository = new InMemoryEventRepository();
 
-Console.WriteLine("\n--- TODO: refactor code trên (xem checklist trong de-bai.html) ---");
-Console.WriteLine("1. Phân tích vi phạm SOLID  ->  docs/solid-analysis.md");
-Console.WriteLine("2. Tách ClubManager thành các class nhỏ, phụ thuộc qua interface (SRP, OCP, DIP)");
-Console.WriteLine("3. Áp dụng Factory, Decorator, Strategy, Observer");
-Console.WriteLine("4. Hoàn thiện Domain và viết unit test AAA (dotnet test)");
-Console.WriteLine("5. Nhánh feature/solid-refactor, Conventional Commits, rebase, Pull Request");
+// Factory pattern: centralize creation of notification services
+var notificationServiceFactory = new NotificationServiceFactory();
+var emailNotifications = notificationServiceFactory.Create(NotificationChannel.Email);
+var slackNotifications = notificationServiceFactory.Create(NotificationChannel.Slack);
+
+// Observer pattern: subscribe observers for event creation notifications
+var logNotifier = new LogNotifier(logger);
+var emailNotifier = new EmailNotifier(memberRepository, emailNotifications);
+
+var clubService = new ClubService(
+    clubRepository,
+    memberRepository,
+    logger,
+    notificationServiceFactory,
+    emailNotifications,
+    slackNotifications);
+var eventService = new EventService(clubRepository, eventRepository);
+eventService.Subscribe(logNotifier);
+eventService.Subscribe(emailNotifier);
+var reportService = new ReportService(clubRepository, memberRepository);
+
+Console.WriteLine("=== EduHub Core Flow (Decorator + Observer) ===");
+var club = clubService.CreateClub(
+    "Tech Club",
+    "Câu lạc bộ công nghệ",
+    "president@gmail.com",
+    NotificationChannel.Email);
+clubService.AddMemberToClub(club.Id, "Nguyễn Văn A", "a@student.dthu.edu.vn");
+eventService.CreateEvent(club.Id, "Workshop SOLID", new DateTime(2026, 11, 20));
+
+Console.WriteLine();
+Console.WriteLine("=== Factory Pattern Demo ===");
+foreach (var channel in Enum.GetValues<NotificationChannel>())
+{
+    var notifier = notificationServiceFactory.Create(channel);
+    notifier.Send("demo@dthu.edu.vn", $"Hello via {channel}");
+}
+
+Console.WriteLine();
+Console.WriteLine("=== Strategy Pattern Demo (Console) ===");
+reportService.Generate(new ConsoleReportStrategy());
+
+Console.WriteLine();
+Console.WriteLine("=== Strategy Pattern Demo (CSV) ===");
+reportService.Generate(new CsvReportStrategy());

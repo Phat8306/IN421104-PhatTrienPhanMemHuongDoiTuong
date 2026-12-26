@@ -1,4 +1,3 @@
-using EduHub.Ch02;
 using EduHub.Ch02.Domain;
 
 namespace Ch02.Refactor.Tests;
@@ -7,80 +6,124 @@ namespace Ch02.Refactor.Tests;
 // Mỗi test chỉ kiểm tra MỘT hành vi. Đặt tên: TênMethod_TìnhHuống_KếtQuảMongĐợi.
 public class DomainTests
 {
-    // Test mẫu đã viết sẵn: chạy được ngay trên ClubManager hiện tại.
+    // Test mẫu đã viết sẵn cho luật tên của Club.
     [Fact]
     public void CreateClub_WithEmptyName_ThrowsArgumentException()
     {
         // Arrange
-        var manager = new ClubManager();
 
         // Act
-        var act = () => manager.CreateClub("", "mô tả", "p@gmail.com");
+        var act = () => Club.Create("", "mô tả");
 
         // Assert
         Assert.Throws<ArgumentException>(act);
     }
 
-    // TODO (Nhiệm vụ 4): bỏ Skip và viết thân test cho từng trường hợp dưới đây.
-    // Cần ≥ 6 test AAA cho lớp Domain (Club, Event), trong đó có cả trường hợp lỗi.
-
-    [Fact(Skip = "TODO: viết test Club.Create với tên hợp lệ")]
+    [Fact]
     public void Club_Create_WithValidName_ReturnsClub()
     {
         // Arrange
+        const string name = "Tech Club";
+        const string description = "Technology club";
 
         // Act
+        var club = Club.Create(name, description);
 
         // Assert
+        Assert.NotEqual(Guid.Empty, club.Id);
+        Assert.Equal(name, club.Name);
+        Assert.Equal(description, club.Description);
     }
 
-    [Fact(Skip = "TODO: viết test Club.Create với tên rỗng hoặc dài hơn 100 ký tự")]
-    public void Club_Create_WithInvalidName_ThrowsArgumentException()
+    [Fact]
+    public void Club_Create_WithNameLongerThanLimit_ThrowsArgumentException()
     {
         // Arrange
+        var name = new string('a', Club.MaxNameLength + 1);
+        const string description = "Technology club";
 
         // Act
+        var act = () => Club.Create(name, description);
 
         // Assert
+        Assert.Throws<ArgumentException>(act);
     }
 
-    [Fact(Skip = "TODO: viết test Club.HasRoom ở biên 49 và 50 thành viên")]
-    public void Club_HasRoom_AtMaxMembers_ReturnsFalse()
+    [Theory]
+    [InlineData(49, true)]
+    [InlineData(50, false)]
+    public void Club_HasRoom_AtCapacityBoundary_ReturnsExpectedResult(int memberCount, bool expected)
     {
         // Arrange
+        var club = Club.Create("Tech Club", "Technology club");
 
         // Act
+        var hasRoom = club.HasRoom(memberCount);
 
         // Assert
+        Assert.Equal(expected, hasRoom);
     }
 
-    [Fact(Skip = "TODO: viết test Event.Register thành viên mới")]
+    [Fact]
     public void Event_Register_NewMember_ReturnsTrue()
     {
         // Arrange
+        var ev = new Event
+        {
+            Id = Guid.NewGuid(),
+            ClubId = Guid.NewGuid(),
+            Title = "Workshop SOLID",
+            Date = new DateTime(2026, 11, 20)
+        };
+        var memberId = Guid.NewGuid();
 
         // Act
+        var registered = ev.Register(memberId);
 
         // Assert
+        Assert.True(registered);
+        Assert.Contains(memberId, ev.RegisteredMemberIds);
     }
 
-    [Fact(Skip = "TODO: viết test Event.Register cùng một thành viên hai lần")]
+    [Fact]
     public void Event_Register_SameMemberTwice_ReturnsFalse()
     {
         // Arrange
+        var ev = new Event
+        {
+            Id = Guid.NewGuid(),
+            ClubId = Guid.NewGuid(),
+            Title = "Workshop SOLID",
+            Date = new DateTime(2026, 11, 20)
+        };
+        var memberId = Guid.NewGuid();
+        ev.Register(memberId);
 
         // Act
+        var registeredAgain = ev.Register(memberId);
 
         // Assert
+        Assert.False(registeredAgain);
+        Assert.Single(ev.RegisteredMemberIds);
     }
 
-    [Fact(Skip = "TODO: viết test Event.CheckIn khi chưa đăng ký")]
+    [Fact]
     public void Event_CheckIn_UnregisteredMember_ThrowsInvalidOperationException()
     {
         // Arrange
+        var ev = new Event
+        {
+            Id = Guid.NewGuid(),
+            ClubId = Guid.NewGuid(),
+            Title = "Workshop SOLID",
+            Date = new DateTime(2026, 11, 20)
+        };
+        var memberId = Guid.NewGuid();
 
         // Act
+        var act = () => ev.CheckIn(memberId);
 
         // Assert
+        Assert.Throws<InvalidOperationException>(act);
     }
 }
