@@ -1,20 +1,37 @@
-using EduHub.Ch02;
+using EduHub.Ch02.Logging;
+using EduHub.Ch02.Notifications;
+using EduHub.Ch02.Repositories;
+using EduHub.Ch02.Services;
 
-// ═══════════════════════════════════════════════════════════════
-//  EduHub Ch02 — Refactoring với SOLID và Design Patterns
-//  ClubManager.cs chứa code vi phạm SOLID (đọc các TODO ở đầu file đó).
-// ═══════════════════════════════════════════════════════════════
+var clubRepository = new InMemoryClubRepository();
+var memberRepository = new InMemoryMemberRepository();
+var eventRepository = new InMemoryEventRepository();
+var logger = new ConsoleLogger();
+var emailNotifications = new EmailNotificationService();
+var slackNotifications = new SlackNotificationService();
 
-// Demo code cũ (vi phạm SOLID) — chạy được nhưng thiết kế rất xấu:
-var manager = new ClubManager();
-manager.CreateClub("Tech Club", "Câu lạc bộ công nghệ", "president@gmail.com");
-manager.AddMemberToClub(manager.GetAllClubs()[0].Id, "Nguyễn Văn A", "a@student.dthu.edu.vn");
-manager.CreateEvent(manager.GetAllClubs()[0].Id, "Workshop SOLID", new DateTime(2026, 11, 20));
-manager.PrintClubReport();
+var clubService = new ClubService(
+    clubRepository,
+    memberRepository,
+    logger,
+    emailNotifications,
+    slackNotifications);
+var eventService = new EventService(
+    clubRepository,
+    memberRepository,
+    eventRepository,
+    logger,
+    emailNotifications);
+var reportService = new ReportService(clubRepository, memberRepository);
 
-Console.WriteLine("\n--- TODO: refactor code trên (xem checklist trong de-bai.html) ---");
-Console.WriteLine("1. Phân tích vi phạm SOLID  ->  docs/solid-analysis.md");
-Console.WriteLine("2. Tách ClubManager thành các class nhỏ, phụ thuộc qua interface (SRP, OCP, DIP)");
-Console.WriteLine("3. Áp dụng Factory, Decorator, Strategy, Observer");
-Console.WriteLine("4. Hoàn thiện Domain và viết unit test AAA (dotnet test)");
-Console.WriteLine("5. Nhánh feature/solid-refactor, Conventional Commits, rebase, Pull Request");
+var club = clubService.CreateClub(
+    "Tech Club",
+    "Câu lạc bộ công nghệ",
+    "president@gmail.com");
+clubService.AddMemberToClub(club.Id, "Nguyễn Văn A", "a@student.dthu.edu.vn");
+eventService.CreateEvent(club.Id, "Workshop SOLID", new DateTime(2026, 11, 20));
+
+foreach (var statistics in reportService.GetClubStatistics())
+{
+    Console.WriteLine($"Club: {statistics.ClubName} | Members: {statistics.MemberCount}");
+}
