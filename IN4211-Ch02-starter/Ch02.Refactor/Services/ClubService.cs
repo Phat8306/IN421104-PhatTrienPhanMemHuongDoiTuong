@@ -11,6 +11,7 @@ public sealed class ClubService
     private readonly IClubRepository _clubRepository;
     private readonly IMemberRepository _memberRepository;
     private readonly IAppLogger _logger;
+    private readonly INotificationServiceFactory _notificationServiceFactory;
     private readonly INotificationService _emailNotifications;
     private readonly INotificationService _slackNotifications;
 
@@ -19,23 +20,31 @@ public sealed class ClubService
         IClubRepository clubRepository,
         IMemberRepository memberRepository,
         IAppLogger logger,
+        INotificationServiceFactory notificationServiceFactory,
         INotificationService emailNotifications,
         INotificationService slackNotifications)
     {
         _clubRepository = clubRepository ?? throw new ArgumentNullException(nameof(clubRepository));
         _memberRepository = memberRepository ?? throw new ArgumentNullException(nameof(memberRepository));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _notificationServiceFactory = notificationServiceFactory ?? throw new ArgumentNullException(nameof(notificationServiceFactory));
         _emailNotifications = emailNotifications ?? throw new ArgumentNullException(nameof(emailNotifications));
         _slackNotifications = slackNotifications ?? throw new ArgumentNullException(nameof(slackNotifications));
     }
 
     /// <summary>Creates and stores a club, then notifies its president.</summary>
-    public Club CreateClub(string name, string description, string presidentEmail)
+    public Club CreateClub(
+        string name,
+        string description,
+        string presidentEmail,
+        NotificationChannel notificationChannel = NotificationChannel.Email)
     {
         var club = Club.Create(name, description);
         _clubRepository.Add(club);
         _logger.Info($"Club created: {club.Name}");
-        _emailNotifications.Send(presidentEmail, $"Club created: {club.Name}");
+        _notificationServiceFactory
+            .Create(notificationChannel)
+            .Send(presidentEmail, $"Club created: {club.Name}");
         return club;
     }
 

@@ -1,4 +1,5 @@
 using EduHub.Ch02.Repositories;
+using EduHub.Ch02.Patterns.Strategies;
 
 namespace EduHub.Ch02.Services;
 
@@ -22,4 +23,12 @@ public sealed class ReportService
                 club.Name,
                 _memberRepository.GetByClubId(club.Id).Count))
             .ToArray();
+
+    /// <summary>Aggregates club data and delegates formatting to the selected strategy.</summary>
+    /// <param name="strategy">The report formatting strategy.</param>
+    public void Generate(IReportStrategy strategy)
+    {
+        ArgumentNullException.ThrowIfNull(strategy);
+        strategy.Render(GetClubStatistics());
+    }
 }
