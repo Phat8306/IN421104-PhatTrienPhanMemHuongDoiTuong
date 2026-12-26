@@ -34,14 +34,7 @@ public class ClubManager
     // SOLID violation: SRP — method này làm 3 việc: validate, lưu, gửi thông báo
     public void CreateClub(string name, string description, string presidentEmail)
     {
-        // Validate
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Club name is required");
-        if (name.Length > 100)
-            throw new ArgumentException("Club name too long");
-
-        // Save
-        var club = new Club { Id = Guid.NewGuid(), Name = name, Description = description };
+        var club = Club.Create(name, description);
         _clubs.Add(club);
 
         // Log — SOLID violation: DIP — ghi file trực tiếp, không qua abstraction
@@ -69,7 +62,7 @@ public class ClubManager
         var club = _clubs.FirstOrDefault(c => c.Id == clubId)
             ?? throw new InvalidOperationException("Club not found");
 
-        if (_members.Count(m => m.ClubId == clubId) >= 50)
+        if (!club.HasRoom(_members.Count(m => m.ClubId == clubId)))
             throw new InvalidOperationException("Club is full (max 50 members)");
 
         var member = new Member { Id = Guid.NewGuid(), Name = memberName, Email = email, ClubId = clubId };
