@@ -1,38 +1,37 @@
-# Ch04 — EF Core, PostgreSQL và Full API: EduHub Database (starter)
+# Ch04 — EF Core, PostgreSQL và Full API: EduHub Database
 
-Bài tập Ch04, đánh giá theo HĐ1.3 (Bài tập chương). Đọc đề bài đầy đủ ở `../de-bai.html` và rubric ở `../rubric.html`.
-CLO liên quan: CLO1, CLO2, CLO4 (và CLO5, CLO7 qua quy trình Pull Request và tự nghiên cứu).
+Bài tập Ch04 hoàn thiện backend EduHub trên **PostgreSQL 16** với **EF Core 10**, **Repository & Unit of Work**, **DTO + Validation + Pagination trong SQL**, **Registration API + Moq tests**, **Dapper report query**, **ProblemDetails** và **Serilog**.
 
-Starter đã build được. Mọi chỗ cần bạn viết đều có `// TODO [Nhiệm vụ n]` khớp với đề bài.
+## Chạy và kiểm thử
 
-## Chạy
+Chạy tại thư mục `Chương 04`:
 
 ```bash
-docker compose up -d                       # PostgreSQL 16 (DB_PORT=5433 nếu cổng 5432 đã bị chiếm)
-dotnet build
-dotnet test                                # test mẫu của Domain chạy ngay; các test Skip là việc của bạn
-dotnet ef migrations add Init --project EduHub.Infrastructure --startup-project EduHub.API
-dotnet run --project EduHub.API --urls http://localhost:5000     # Swagger: http://localhost:5000/swagger
+# 1. Bật PostgreSQL 16 (đặt DB_PORT=5433 nếu cổng 5432 đã bị chiếm)
+docker compose up -d
+docker compose ps
+
+# 2. Cài công cụ EF Core (nếu chưa có)
+dotnet tool install --global dotnet-ef
+
+# 3. Build và chạy unit test
+dotnet build EduHub.sln
+dotnet test EduHub.sln
+
+# 4. Áp migration (API cũng tự migrate & seed khi Database:AutoMigrate=true ở Development)
+dotnet ef database update --project EduHub.Infrastructure --startup-project EduHub.API
+
+# 5. Chạy API và mở Swagger UI
+dotnet run --project EduHub.API --urls http://localhost:5000
+# Swagger: http://localhost:5000/swagger
 ```
 
-Cài công cụ nếu chưa có: `dotnet tool install --global dotnet-ef`.
+## Ghi chú thiết kế (Nhiệm vụ 2)
 
-## Danh sách TODO theo nhiệm vụ
+1. **Vì sao dự án này có `IEventRepository` nhưng không tạo `IMemberRepository` hay generic `IRepository<T>`?**
+   - Trong phạm vi Chương 4, không có CRUD riêng cho `Member`; nơi duy nhất cần truy cập thành viên là kiểm tra tồn tại và join hiển thị danh sách đăng ký trong `EfRegistrationRepository`, nên tạo thêm `IMemberRepository` sẽ dư thừa (YAGNI).
+   - Generic `IRepository<T>` thường làm phình interface với các hàm không phải entity nào cũng cần, đồng thời khó diễn đạt các truy vấn nghiệp vụ đặc thù như `SearchAsync(clubId, search, skip, take)` hay `CountActiveByEventIdAsync(eventId)`. Giữ repository theo từng aggregate/use case giúp interface nhỏ gọn và rõ ràng (ISP).
 
-| Nhiệm vụ | Việc cần làm | Nơi làm |
-|---|---|---|
-| 1. EF Core, PostgreSQL, migration, seeding (20đ) | `OnModelCreating`, `SeedAsync`, `AddDbContext`, tự động migrate khi khởi động, migration `Init` | `EduHubDbContext.cs`, `Program.cs` |
-| 2. Repository và Unit of Work (15đ) | `EfUnitOfWork`, các hàm truy vấn của repository, DI | `Repositories/*.cs` |
-| 3. CRUD, DTO, validation, phân trang (25đ) | `SearchAsync` (filter, order, skip/take), `EventService`, `ClubService`, `GetEventsQueryHandler`, validation trong `Requests.cs` | `EduHub.Application`, `Requests.cs` |
-| 4. Registration API (15đ) | đăng ký, hủy, danh sách đăng ký, các test Moq | `RegisterForEventCommand.cs`, `RegistrationQueries.cs`, `EfRegistrationRepository.cs`, `EduHub.Tests` |
-| 5. Dapper cho báo cáo (10đ) | câu SQL và `QueryAsync` | `DapperEventReportQuery.cs` |
-| 6. ProblemDetails và Serilog (15đ) | `GlobalExceptionHandler`, `AddProblemDetails`, cấu hình Serilog, log có cấu trúc | `GlobalExceptionHandler.cs`, `Program.cs`, `appsettings.json` |
-
-## Ghi chú thiết kế cần bạn trả lời trong README của repo nộp bài
-
-1. Vì sao dự án này có `IEventRepository` nhưng không tạo `IMemberRepository` hay generic `IRepository<T>`?
-2. `IUnitOfWork` có cần thiết không khi `DbContext` đã là Unit of Work? Nêu một lý do giữ và một lý do bỏ.
-
-## Quy trình nộp bài
-
-Làm trên nhánh `feature/ch04-<mssv>`, mỗi tính năng một commit theo Conventional Commits (ví dụ `feat(db): add EF Core mappings and Init migration`), rồi mở Pull Request về `main`, mô tả đủ what, why, how to test.
+2. **`IUnitOfWork` có cần thiết không khi `DbContext` đã là Unit of Work? Nêu một lý do giữ và một lý do bỏ.**
+   - **Lý do giữ:** Giúp lớp `Application` không phụ thuộc trực tiếp vào `EF Core` / `EduHubDbContext`, dễ mock `IUnitOfWork` trong unit test (như `RegisterForEventTests`) và đảm bảo một use case chỉ gọi `SaveChangesAsync` đúng một lần.
+   - **Lý do bỏ:** Bản thân `DbContext` đã cài sẵn mẫu Unit of Work & Identity Map; thêm `IUnitOfWork` tạo thêm một lớp bọc (boilerplate) và nếu dự án chỉ dùng EF Core mà không cần đổi ORM thì có thể làm code phức tạp hơn mức cần thiết.
