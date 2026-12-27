@@ -1,50 +1,40 @@
-# Bài tập Ch05 — Authentication và Security: JWT + QR Check-in (starter)
+# Bài tập Ch05 — Authentication và Security: JWT + QR Check-in
 
-Đề bài đầy đủ: `../de-bai.html`. Rubric: `../rubric.html`. Đánh giá HĐ1.3 (Bài tập chương), CLO2, CLO4, CLO5, CLO7.
+Hoàn thiện bảo mật cho EduHub với **Argon2id**, **JWT access token + refresh token xoay vòng**, **ASP.NET Core Identity & Authorization Policies**, **QR check-in ký HMAC-SHA256 hạn 15 phút**, **CORS / HTTPS / user-secrets** và **9 unit test**.
 
-## Chạy thử
+## 1. Cấu hình secret & chạy thử
+
+Chạy tại thư mục `Chương 05`:
 
 ```bash
-cd 02_Projects/ch05/starter
-docker compose up -d postgres            # PostgreSQL 16, DB "eduhub", mật khẩu mặc định "secret"
-dotnet build                             # starter build được ngay
-dotnet user-secrets set "JwtSettings:Secret" "chuoi-ngau-nhien-it-nhat-32-ky-tu-abcdef" --project EduHub.API
-dotnet test                              # 9 test đỏ cho đến khi bạn làm xong các TODO 6.x
-dotnet run --project EduHub.API          # mở /swagger
+# 1. Bật PostgreSQL 16 (DB "eduhub", mật khẩu mặc định "secret")
+docker compose up -d postgres
+
+# 2. Đặt JWT secret (>= 32 byte) ngoài mã nguồn (không commit secret thật)
+dotnet user-secrets set "JwtSettings:Secret" "<chuoi-ngau-nhien-it-nhat-32-ky-tu>" --project EduHub.API
+
+# 3. Build và chạy 9 unit test
+dotnet build EduHub.sln
+dotnet test EduHub.sln
+
+# 4. Chạy API và mở Swagger UI
+dotnet run --project EduHub.API
+# Swagger: http://localhost:5000/swagger
 ```
 
-Có thể thay user-secrets bằng biến môi trường `JwtSettings__Secret` (xem `.env.example`).
-Không commit secret thật.
+## 2. Tài khoản mẫu (`DbSeeder.cs`)
 
-## Danh sách TODO
+| Email | Mật khẩu | Vai trò / Claim |
+| --- | --- | --- |
+| `admin@eduhub.local` | `Admin@123` | `Admin` |
+| `member@eduhub.local` | `Member@123` | `Member` |
+| `organizer@eduhub.local` | `Organizer@123` | `Member` + claim `permission = qr.issue` |
 
-Mỗi `// TODO x.y` trong mã nguồn thuộc một nhiệm vụ của đề bài. Tìm nhanh bằng cách tìm `TODO` trong thư mục.
+## 3. Trả lời câu hỏi bảo mật
 
-| Nhiệm vụ | TODO | Nằm ở |
-|---|---|---|
-| 1. Argon2id | 1.1 đến 1.6 | `EduHub.Infrastructure/Auth/Argon2PasswordHasher.cs` |
-| | 1.7, 1.8 | `EduHub.API/Program.cs` (đăng ký hasher cho ứng dụng và cho Identity) |
-| 2. JWT access + refresh | 2.1 đến 2.3 | `EduHub.Infrastructure/Auth/JwtTokenService.cs` |
-| | 2.4 đến 2.6 | `EduHub.Application/Auth/LoginCommand.cs` |
-| | 2.7 đến 2.11 | `EduHub.Application/Auth/RefreshCommand.cs` |
-| | 2.12, 2.13 | `EduHub.API/Controllers/AuthController.cs` |
-| | 2.14 | `EduHub.API/Program.cs` (cấu hình JwtBearer) |
-| 3. Identity, role, claim, Policy | 3.1 đến 3.3 | `EduHub.Infrastructure/Persistence/Repositories.cs` |
-| | 3.4, 3.5 | `EduHub.API/Security/Policies.cs` |
-| | 3.6 đến 3.9 | `ClubsController.cs`, `EventsController.cs` |
-| | 3.10, 3.11 | `EduHub.API/Program.cs` (Identity, AddAuthorization) |
-| 4. QR check-in | 4.1 đến 4.6 | `EduHub.Infrastructure/Auth/QrTokenService.cs` |
-| | 4.7 đến 4.11 | `EduHub.Application/CheckIns/CheckInService.cs` |
-| 5. CORS, HTTPS, secret | 5.1 đến 5.3 | `EduHub.API/Program.cs` |
-| 6. Test | 6.1 đến 6.9 | `EduHub.Tests/` |
+### Nhiệm vụ 4 — Vì sao QR check-in cần chữ ký HMAC-SHA256?
+Payload QR chứa `eventId` và `issuedAt` dạng JSON được mã hóa Base64Url, nên bất kỳ ai cũng có thể đọc và tự chỉnh sửa nội dung. Chữ ký HMAC-SHA256 (tạo từ secret chỉ server biết) đảm bảo server phát hiện ngay mọi thay đổi dù chỉ 1 ký tự. Nếu không có chữ ký, kẻ xấu có thể tự tạo QR với `eventId` của sự kiện khác hoặc tự sửa `issuedAt` sang thời điểm tương lai để vượt qua giới hạn 15 phút và gian lận điểm danh.
 
-## Đã viết sẵn (không cần sửa)
-
-- Entity `Club`, `Event`, `Registration`, `CheckIn`, `RefreshToken`; `IdentityDbContext`, seed 3 tài khoản mẫu
-- `RefreshTokens.Hash` (băm SHA-256 refresh token), `IssueAsync` (phát cặp token), `IdentityArgon2Hasher` (cầu nối Argon2id cho Identity)
-- Rate limiting cho đăng nhập và check-in, Swagger có nút Authorize
-- Lớp hỗ trợ test: `ManualClock` (đồng hồ giả), `InMemoryRefreshTokenStore`, `TestAccounts`
-
-## Quy ước nộp bài
-
-Nhánh `ch05/<MSSV>`, commit theo Conventional Commits viết bằng tiếng Anh, mở Pull Request về `main` và tag giảng viên.
+### Nhiệm vụ 5 — CORS và CSRF
+- **(a) Vì sao JWT ở header `Authorization` ít bị CSRF hơn cookie?** Trình duyệt tự động đính kèm cookie vào mọi request cross-site, trong khi header `Authorization: Bearer ...` phải được JavaScript chủ động gắn vào request, nên trang web độc hại không thể tự gửi request hợp lệ thay người dùng.
+- **(b) Vì sao `AllowAnyOrigin` kết hợp token là thói quen xấu?** `AllowAnyOrigin` cho phép mọi website bất kỳ đọc dữ liệu phản hồi từ API qua trình duyệt người dùng, làm suy yếu lớp phòng thủ Same-Origin Policy và mở rộng bề mặt tấn công khi kết hợp với lỗi XSS hoặc cấu hình xác thực lỏng lẻo.
