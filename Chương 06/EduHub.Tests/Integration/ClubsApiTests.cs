@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using EduHub.API.Controllers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -47,19 +48,47 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
 public class ClubsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    // factory.ClientWith(null)                  -> client chưa đăng nhập
-    // factory.ClientWith(factory.AdminToken)    -> client đã đăng nhập Admin (token lấy sẵn từ tài khoản mẫu)
-    // factory.ClientWith(factory.MemberToken)   -> client đã đăng nhập Member
+    [Fact]
+    public async Task GetClubs_WithToken_Returns200()
+    {
+        // Arrange
+        var client = factory.ClientWith(factory.MemberToken);
 
-    // TODO: GetClubs_WithToken_Returns200          -> GET /api/clubs (Member)   => 200 OK
-    [Fact(Skip = "TODO: viết test")]
-    public Task GetClubs_WithToken_Returns200() => Task.CompletedTask;
+        // Act
+        var response = await client.GetAsync("/api/clubs");
 
-    // TODO: PostClub_AsAdminWithValidBody_Returns201AndClub -> POST /api/clubs (Admin) => 201 Created + club mới
-    [Fact(Skip = "TODO: viết test")]
-    public Task PostClub_AsAdminWithValidBody_Returns201AndClub() => Task.CompletedTask;
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 
-    // TODO: GetClubById_WhenNotExists_Returns404   -> GET /api/clubs/{id} với Guid ngẫu nhiên => 404
-    [Fact(Skip = "TODO: viết test")]
-    public Task GetClubById_WhenNotExists_Returns404() => Task.CompletedTask;
+    [Fact]
+    public async Task PostClub_AsAdminWithValidBody_Returns201AndClub()
+    {
+        // Arrange
+        var client = factory.ClientWith(factory.AdminToken);
+        var request = new CreateClubRequest("AI Club", "Câu lạc bộ Trí tuệ nhân tạo");
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/clubs", request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.Headers.Location.Should().NotBeNull();
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("AI Club");
+    }
+
+    [Fact]
+    public async Task GetClubById_WhenNotExists_Returns404()
+    {
+        // Arrange
+        var client = factory.ClientWith(factory.MemberToken);
+        var randomId = Guid.NewGuid();
+
+        // Act
+        var response = await client.GetAsync($"/api/clubs/{randomId}");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }
